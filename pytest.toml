@@ -1,0 +1,3 @@
+# DISABLE BENCHMARK TESTS FOR DEFAULT, RUN WITH --benchmark-disable-skip / --benchmark-only
+[pytest]
+addopts = ["--benchmark-skip", "--benchmark-columns=min,median,mean,max,stddev,iqr,outliers,rounds,iterations"]

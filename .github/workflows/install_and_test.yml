@@ -1,0 +1,46 @@
+name: Install and Test from PyPI
+
+on:
+  workflow_dispatch:
+    inputs:
+      python_version:
+        description: Python version to use for the job
+        required: false
+        default: "3.13"
+        type: string
+      os_json:
+        description: JSON object containing the matrix axes, for example {"os":["ubuntu-latest","macos-latest","windows-latest"]}
+        required: false
+        default: '{"os":["ubuntu-latest","macos-latest","windows-latest"]}'
+        type: string
+
+jobs:
+  install-and-test:
+    name: Install and test on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      matrix: ${{ fromJson(inputs.os_json) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python_version }}
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install pytest pytest-benchmark numpy scipy
+
+      - name: Install qubshell from Test PyPI
+        run: |
+          pip install -i https://test.pypi.org/simple/ qubshell
+
+      - name: Run tests
+        run: |
+          cd tests/
+          pytest --import-mode=importlib -k "not test_USDB_"

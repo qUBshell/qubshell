@@ -1,0 +1,75 @@
+name: Deploy Sphinx Documentation
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.x'
+      
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc g++
+      
+      - name: Install Python dependencies and package
+        run: |
+          pip install -e .[docs]
+      
+      # - name: Install qubshell package
+      #   run: |
+      #     pip install -e .
+      #     # This builds the Cython extensions and installs the package
+      #     # so Sphinx can import it for autodoc
+      
+      - name: Build Sphinx documentation
+        run: |
+          cd docs
+              make html 2>&1 | tee ../sphinx-output.txt
+
+      - name: Check for warnings
+        if: always()
+        run: |
+          echo "## Sphinx Build Warnings" >> $GITHUB_STEP_SUMMARY
+          if grep -i "warning\|error" docs/../sphinx-output.txt; then
+            echo "Found warnings or errors:" >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            grep -i "warning\|error" docs/../sphinx-output.txt >> $GITHUB_STEP_SUMMARY || true
+            echo '```' >> $GITHUB_STEP_SUMMARY
+          else
+            echo "No warnings found! ✅" >> $GITHUB_STEP_SUMMARY
+          fi
+      
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: 'docs/_build/html'
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

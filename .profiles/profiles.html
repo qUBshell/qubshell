@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Profile Dashboard</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #0b1020;
+            --panel: rgba(15, 23, 42, 0.88);
+            --panel-border: rgba(148, 163, 184, 0.18);
+            --text: #e5eefb;
+            --muted: #9fb0c8;
+            --accent: #7dd3fc;
+            --accent-strong: #38bdf8;
+        }
+
+        * { box-sizing: border-box; }
+
+        html, body { height: 100%; }
+
+        body {
+            margin: 0;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background:
+                radial-gradient(circle at top left, rgba(56, 189, 248, 0.20), transparent 32%),
+                radial-gradient(circle at right bottom, rgba(125, 211, 252, 0.12), transparent 28%),
+                var(--bg);
+            color: var(--text);
+        }
+
+        .shell {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .header {
+            padding: 18px 20px 14px;
+            border-bottom: 1px solid var(--panel-border);
+            background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(15, 23, 42, 0.72));
+            backdrop-filter: blur(12px);
+        }
+
+        .title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            margin-bottom: 10px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        label {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            color: var(--muted);
+            font-size: 0.95rem;
+        }
+
+        select, button {
+            border-radius: 10px;
+            border: 1px solid var(--panel-border);
+            background: rgba(15, 23, 42, 0.85);
+            color: var(--text);
+            padding: 0.65rem 0.8rem;
+            font: inherit;
+        }
+
+        button {
+            cursor: pointer;
+            background: linear-gradient(180deg, rgba(56, 189, 248, 0.20), rgba(56, 189, 248, 0.10));
+        }
+
+        button:hover, select:hover {
+            border-color: rgba(125, 211, 252, 0.45);
+        }
+
+        .status {
+            color: var(--muted);
+            font-size: 0.92rem;
+        }
+
+        .viewer {
+            flex: 1;
+            min-height: 0;
+            padding: 16px;
+        }
+
+        .frame {
+            height: 100%;
+            border: 1px solid var(--panel-border);
+            border-radius: 16px;
+            overflow: hidden;
+            background: rgba(2, 6, 23, 0.75);
+            box-shadow: 0 20px 40px rgba(2, 6, 23, 0.32);
+        }
+
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: block;
+            background: #111827;
+        }
+
+        @media (max-width: 720px) {
+            .header { padding-inline: 14px; }
+            .viewer { padding: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <header class="header">
+            <div class="title">Profile Dashboard</div>
+            <div class="controls">
+                <label for="profile-select">Profile dump</label>
+                <select id="profile-select"></select>
+                <button id="refresh-button" type="button">Refresh list</button>
+                <div class="status" id="status">Loading available dumps…</div>
+            </div>
+        </header>
+
+        <main class="viewer">
+            <div class="frame">
+                <iframe id="profile-frame" title="SnakeViz viewer"></iframe>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const selectEl = document.getElementById('profile-select');
+        const statusEl = document.getElementById('status');
+        const refreshButton = document.getElementById('refresh-button');
+        const frameEl = document.getElementById('profile-frame');
+        const storageKey = 'qubshell.profile.selected';
+
+        function setStatus(message) {
+            statusEl.textContent = message;
+        }
+
+        function setFrame(url) {
+            frameEl.src = `${url}?t=${Date.now()}`;
+        }
+
+        function clearOptions() {
+            selectEl.innerHTML = '';
+        }
+
+        function populateOptions(profiles, selected) {
+            clearOptions();
+            if (!profiles.length) {
+                const option = document.createElement('option');
+                option.value = '';
+                option.textContent = 'No .prof files found';
+                selectEl.appendChild(option);
+                selectEl.disabled = true;
+                return;
+            }
+
+            selectEl.disabled = false;
+            profiles.forEach((profile) => {
+                const option = document.createElement('option');
+                option.value = profile;
+                option.textContent = profile;
+                selectEl.appendChild(option);
+            });
+
+            const remembered = localStorage.getItem(storageKey);
+            const initial = (remembered && profiles.includes(remembered)) ? remembered : (selected && profiles.includes(selected) ? selected : profiles[0]);
+            selectEl.value = initial;
+        }
+
+        async function refreshProfiles(shouldSelect = true) {
+            setStatus('Refreshing profile list…');
+            const response = await fetch('/api/profiles');
+            if (!response.ok) {
+                throw new Error(`Unable to load profiles (${response.status})`);
+            }
+
+            const data = await response.json();
+            populateOptions(data.profiles || [], data.current || null);
+
+            if (shouldSelect && selectEl.value) {
+                await selectProfile(selectEl.value);
+            } else if (!selectEl.disabled && selectEl.value) {
+                setStatus(`Ready to view ${selectEl.value}`);
+            }
+        }
+
+        async function selectProfile(profileName) {
+            if (!profileName) {
+                setStatus('No profile selected');
+                return;
+            }
+
+            setStatus(`Starting SnakeViz for ${profileName}…`);
+            const response = await fetch(`/api/select?profile=${encodeURIComponent(profileName)}`);
+            const payload = await response.json();
+            if (!response.ok) {
+                throw new Error(payload.error || 'Unable to start SnakeViz');
+            }
+
+            localStorage.setItem(storageKey, payload.profile);
+            setFrame(payload.url);
+            setStatus(`Viewing ${payload.profile}`);
+        }
+
+        selectEl.addEventListener('change', async () => {
+            try {
+                await selectProfile(selectEl.value);
+            } catch (error) {
+                setStatus(error.message);
+            }
+        });
+
+        refreshButton.addEventListener('click', async () => {
+            try {
+                await refreshProfiles(false);
+            } catch (error) {
+                setStatus(error.message);
+            }
+        });
+
+        (async () => {
+            try {
+                await refreshProfiles(true);
+            } catch (error) {
+                setStatus(error.message);
+            }
+        })();
+    </script>
+</body>
+</html>

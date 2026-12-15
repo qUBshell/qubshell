@@ -1,0 +1,6 @@
+recursive-include qubshell *.pyi *.pyx *.h *.c *.typed
+include qubshell/py.typed
+include qubshell/data/h1b_sd.txt qubshell/data/h2b_sd.txt
+include qubshell/data/h1b_p.txt qubshell/data/h2b_p.txt
+recursive-include examples/data/ *.int
+recursive-include qubshell/data *.int
