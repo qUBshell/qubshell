@@ -1,4 +1,5 @@
 # qUBshell
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25330738.svg)](https://doi.org/10.5281/zenodo.25330738)
 [![Tests](https://github.com/qUBshell/qubshell/actions/workflows/tests.yml/badge.svg)](https://github.com/qUBshell/qubshell/actions/workflows/tests.yml)
 
 qUBshell is a Python+C library for easily performing
